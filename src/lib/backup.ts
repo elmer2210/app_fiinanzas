@@ -22,6 +22,8 @@ export interface ResultadoRespaldo {
 
 const TABLAS_DATOS = ["activos", "movimientos", "deudas", "categorias"] as const;
 const LOTE = 200;
+/** Tamaño de página al BAJAR de la nube; debe ser <= al "Max rows" de PostgREST. */
+const PAGINA = 1000;
 
 // Por defecto el upsert resuelve por id (PK). Las categorías necesitan su
 // clave natural: tras reinstalar la app, las de fábrica se siembran de nuevo
@@ -209,10 +211,24 @@ export async function restaurarDesdeNube(): Promise<void> {
     throw new Error("La base local ya tiene datos; no se puede restaurar encima.");
   }
   const db = await getDb();
-  const bajar = async (tabla: string) => {
-    const { data, error } = await supabase.from(tabla).select("*");
-    if (error) throw new Error(`${tabla}: ${error.message}`);
-    return data ?? [];
+  // PostgREST corta las respuestas en 1000 filas por defecto (ajuste "Max rows"
+  // del proyecto). Sin paginar, una restauración con más de 1000 movimientos
+  // recuperaría solo los primeros y el resto se perdería EN SILENCIO. Se baja
+  // por páginas, ordenando por id para que el corte sea estable.
+  const bajar = async (tabla: string): Promise<Record<string, any>[]> => {
+    // perfil_configuracion no tiene columna id: su PK es user_id.
+    const clave = tabla === "perfil_configuracion" ? "user_id" : "id";
+    const todo: Record<string, any>[] = [];
+    for (let desde = 0; ; desde += PAGINA) {
+      const { data, error } = await supabase
+        .from(tabla)
+        .select("*")
+        .order(clave, { ascending: true })
+        .range(desde, desde + PAGINA - 1);
+      if (error) throw new Error(`${tabla}: ${error.message}`);
+      todo.push(...(data ?? []));
+      if ((data?.length ?? 0) < PAGINA) return todo;
+    }
   };
 
   const activos = await bajar("activos");

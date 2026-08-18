@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { CloudUpload, LogOut, Plus, User, X } from "lucide-react-native";
+import { CloudDownload, CloudUpload, LogOut, Plus, User, X } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../auth/AuthContext";
 import { Sheet } from "../../components/Sheet";
@@ -15,7 +15,12 @@ import { Section } from "../../components/Section";
 import { Row } from "../../components/Row";
 import { IOSSwitch } from "../../components/IOSSwitch";
 import { Chip } from "../../components/Chip";
-import { respaldarAhora, fechaUltimoRespaldo } from "../../lib/backup";
+import {
+  respaldarAhora,
+  fechaUltimoRespaldo,
+  nubeTieneDatosYLocalVacia,
+  restaurarDesdeNube,
+} from "../../lib/backup";
 import { Categoria } from "../../lib/modelos";
 import { mensajeRespaldo } from "../../lib/errores";
 import {
@@ -174,6 +179,11 @@ export function AjustesSheet({ visible, onClose }: Props) {
   const [nuevaGasto, setNuevaGasto] = useState("");
   const [ultimoRespaldo, setUltimoRespaldo] = useState<Date | null>(null);
   const [respaldando, setRespaldando] = useState(false);
+  // La restauración solo tiene sentido con la base local vacía y respaldo en la
+  // nube (teléfono nuevo o app reinstalada); en cualquier otro caso la fila ni
+  // siquiera aparece, porque "local siempre gana".
+  const [puedeRestaurar, setPuedeRestaurar] = useState(false);
+  const [restaurando, setRestaurando] = useState(false);
   // Los porcentajes se escriben en la base al terminar de editar (o al cerrar
   // la hoja), no en cada tecla; estas banderas evitan UPDATE innecesarios.
   const sueldoSucio = useRef(false);
@@ -197,6 +207,24 @@ export function AjustesSheet({ visible, onClose }: Props) {
   useEffect(() => {
     if (visible) void cargar();
   }, [visible, cargar]);
+
+  // Consulta a la nube aparte de cargar(): tarda y necesita red, y la hoja no
+  // debe esperarla. Si no hay internet o no hay respaldo, la fila no aparece.
+  useEffect(() => {
+    if (!visible) return;
+    let vigente = true;
+    (async () => {
+      try {
+        const hay = await nubeTieneDatosYLocalVacia();
+        if (vigente) setPuedeRestaurar(hay);
+      } catch {
+        if (vigente) setPuedeRestaurar(false);
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [visible]);
 
   async function cambiarMoneda(nueva: string) {
     if (!usuario) return;
@@ -295,6 +323,40 @@ export function AjustesSheet({ visible, onClose }: Props) {
     } else {
       Alert.alert("Error al respaldar", mensajeRespaldo(resultado.detalle));
     }
+  }
+
+  function confirmarRestauracion() {
+    if (restaurando) return;
+    Alert.alert(
+      "Restaurar respaldo",
+      "Este teléfono no tiene datos y tu cuenta sí tiene un respaldo en la nube. " +
+        "Se descargará todo: movimientos, activos, deudas, categorías y tus porcentajes.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Restaurar",
+          onPress: async () => {
+            setRestaurando(true);
+            try {
+              await restaurarDesdeNube();
+              setPuedeRestaurar(false);
+              await cargar();
+              Alert.alert(
+                "Restauración completa",
+                "Tus datos ya están en este teléfono. El tema guardado se aplicará al volver a abrir la app."
+              );
+            } catch (e) {
+              Alert.alert(
+                "No se pudo restaurar",
+                e instanceof Error ? e.message : "Inténtalo de nuevo con mejor conexión."
+              );
+            } finally {
+              setRestaurando(false);
+            }
+          },
+        },
+      ]
+    );
   }
 
   function confirmarCierre() {
@@ -432,8 +494,23 @@ export function AjustesSheet({ visible, onClose }: Props) {
             ) : undefined
           }
           onPress={respaldar}
-          last
+          last={!puedeRestaurar}
         />
+        {puedeRestaurar && (
+          <Row
+            icon={<CloudDownload size={15} color="#FFFFFF" />}
+            iconBg={C.green}
+            label={restaurando ? "Restaurando…" : "Restaurar respaldo"}
+            sub="Este teléfono está vacío y hay respaldo en la nube"
+            trailing={
+              restaurando ? (
+                <ActivityIndicator size="small" color={C.textSecondary} />
+              ) : undefined
+            }
+            onPress={confirmarRestauracion}
+            last
+          />
+        )}
       </Section>
 
       <Section title="Cuenta">

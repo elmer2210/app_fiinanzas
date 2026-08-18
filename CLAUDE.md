@@ -53,6 +53,23 @@ nunca en el código. La anon key es pública por diseño; la seguridad del respa
 - Al escribir en tablas locales SIEMPRE: poner `sin_respaldar = 1`, generar ids
   con `nuevoId()` (expo-crypto) y fechas con `ahoraISO()`.
 
+## Distribución: EAS Update sobre Expo Go (decisión de agosto 2026)
+
+La app se abre en Expo Go **sin dev server** gracias a EAS Update, mientras llega
+la aprobación de la cuenta Apple Developer para pasar a EAS Build.
+
+- `runtimeVersion` en `app.json` es **`{ "policy": "sdkVersion" }` y no se toca**
+  mientras se use Expo Go: resuelve a `exposdk:54.0.0`, el runtime nativo que
+  reporta Expo Go SDK 54. Las políticas `appVersion`, `nativeVersion` y
+  `fingerprint` generan runtimes que **Expo Go no puede cargar**.
+- Por lo mismo, **no ejecutar `eas update:configure`**: sobrescribe
+  `runtimeVersion` con una política de development build. Usar `eas init`
+  (solo escribe `extra.eas.projectId`) y poner `updates.url` a mano.
+- Publicar: `eas update --channel production --message "..."`.
+- Al migrar al binario de EAS Build, cambiar la política a `appVersion` o
+  `fingerprint`. Los updates de ambos mundos no se cruzan aunque compartan
+  canal, porque el `runtimeVersion` difiere.
+
 ## Estructura
 
 ```

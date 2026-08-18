@@ -48,7 +48,8 @@ export function LoginScreen({ navigation }: Props) {
       if (await nubeTieneDatosYLocalVacia()) {
         Alert.alert(
           "Respaldo encontrado",
-          "Tu cuenta tiene un respaldo en la nube y este teléfono no tiene datos. ¿Quieres restaurarlo?",
+          "Tu cuenta tiene un respaldo en la nube y este teléfono no tiene datos. ¿Quieres restaurarlo?\n\n" +
+            "Si dices que ahora no, podrás hacerlo desde Ajustes → Restaurar respaldo, pero solo mientras no guardes nada en este teléfono.",
           [
             { text: "Ahora no", style: "cancel" },
             {
@@ -63,7 +64,7 @@ export function LoginScreen({ navigation }: Props) {
                 } catch {
                   Alert.alert(
                     "Error",
-                    "No se pudo restaurar el respaldo. Puedes intentarlo de nuevo desde Ajustes → Respaldar ahora."
+                    "No se pudo restaurar el respaldo. Mientras no guardes nada en este teléfono, puedes reintentarlo desde Ajustes → Restaurar respaldo."
                   );
                 }
               },
