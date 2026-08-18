@@ -5,6 +5,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Plus, Trash2 } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeContext";
+import { usePresionado } from "../../components/usePresionado";
 import { useAuth } from "../auth/AuthContext";
 import { LargeTitle } from "../../components/LargeTitle";
 import { Section } from "../../components/Section";
@@ -36,16 +37,18 @@ type MetodosSwipe = { close: () => void };
 /** Acción roja que aparece al deslizar una fila hacia la izquierda. */
 function AccionEliminar({ onPress }: { onPress: () => void }) {
   const { C } = useTheme();
+  const { presionado, propsPresion } = usePresionado();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Eliminar movimiento"
+      {...propsPresion}
       className="items-center justify-center px-6"
-      style={({ pressed }) => ({
+      style={{
         backgroundColor: C.red,
-        opacity: pressed ? 0.8 : 1,
-      })}
+        opacity: presionado ? 0.8 : 1,
+      }}
     >
       <Trash2 size={18} color="#FFFFFF" />
     </Pressable>

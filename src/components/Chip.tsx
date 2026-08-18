@@ -1,6 +1,7 @@
 import { Pressable, Text } from "react-native";
 import { useTheme } from "../theme/ThemeContext";
 import { tintaSobrePastel } from "../theme/colors";
+import { usePresionado } from "./usePresionado";
 
 interface Props {
   etiqueta: string;
@@ -24,19 +25,21 @@ export function Chip({
   variante = "borde",
 }: Props) {
   const { C, oscuro } = useTheme();
+  const { presionado, propsPresion } = usePresionado();
   const conBorde = variante === "borde";
   const colorTexto = activo ? tintaSobrePastel(C, oscuro) : C.text;
   return (
     <Pressable
       onPress={onPress}
       hitSlop={6}
+      {...propsPresion}
       className="px-3 py-1.5 rounded-full"
-      style={({ pressed }) => ({
+      style={{
         backgroundColor: activo ? colorActivo : conBorde ? C.card : C.bg,
         borderWidth: conBorde ? 1 : 0,
         borderColor: activo ? colorActivo : C.separator,
-        opacity: pressed ? 0.6 : 1,
-      })}
+        opacity: presionado ? 0.6 : 1,
+      }}
     >
       <Text className="text-sm font-medium" style={{ color: colorTexto }}>
         {etiqueta}

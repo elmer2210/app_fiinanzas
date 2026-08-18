@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { Plus } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeContext";
+import { usePresionado } from "../../components/usePresionado";
 import { useAuth } from "../auth/AuthContext";
 import { LargeTitle } from "../../components/LargeTitle";
 import { Section } from "../../components/Section";
@@ -39,6 +40,7 @@ function FilaActivo({
   onPress: () => void;
 }) {
   const { C } = useTheme();
+  const { presionado, propsPresion } = usePresionado();
   const { Icon, color } = estiloActivo(activo, C);
   const esFondo = activo.tipo === "fondo";
   const esInversion = activo.tipo === "inversion";
@@ -56,12 +58,13 @@ function FilaActivo({
   return (
     <Pressable
       onPress={onPress}
+      {...propsPresion}
       className="px-4 py-3"
-      style={({ pressed }) => ({
+      style={{
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: C.separator,
-        opacity: pressed ? 0.6 : 1,
-      })}
+        opacity: presionado ? 0.6 : 1,
+      }}
     >
       <View className="flex-row items-center gap-3 mb-1">
         <View

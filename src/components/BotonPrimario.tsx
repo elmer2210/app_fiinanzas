@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text } from "react-native";
 import { useTheme } from "../theme/ThemeContext";
 import { tintaSobrePastel } from "../theme/colors";
+import { usePresionado } from "./usePresionado";
 
 interface Props {
   titulo: string;
@@ -21,17 +22,19 @@ export function BotonPrimario({
   icono,
 }: Props) {
   const { C, oscuro } = useTheme();
+  const { presionado, propsPresion } = usePresionado();
   const inactivo = cargando || deshabilitado;
   const colorTexto = tintaSobrePastel(C, oscuro);
   return (
     <Pressable
       onPress={onPress}
       disabled={inactivo}
+      {...propsPresion}
       className="w-full rounded-xl py-3 flex-row items-center justify-center gap-2"
-      style={({ pressed }) => ({
+      style={{
         backgroundColor: C.blue,
-        opacity: inactivo ? 0.5 : pressed ? 0.8 : 1,
-      })}
+        opacity: inactivo ? 0.5 : presionado ? 0.8 : 1,
+      }}
     >
       {cargando ? <ActivityIndicator size="small" color={colorTexto} /> : icono}
       <Text className="text-base font-semibold" style={{ color: colorTexto }}>

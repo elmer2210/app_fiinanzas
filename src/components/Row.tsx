@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTheme } from "../theme/ThemeContext";
+import { usePresionado } from "./usePresionado";
 
 interface Props {
   icon?: ReactNode;
@@ -27,16 +28,18 @@ export function Row({
   onPress,
 }: Props) {
   const { C } = useTheme();
+  const { presionado, propsPresion } = usePresionado();
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      {...propsPresion}
       className="flex-row items-center gap-3 px-4 py-3"
-      style={({ pressed }) => ({
+      style={{
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: C.separator,
-        opacity: pressed ? 0.6 : 1,
-      })}
+        opacity: presionado ? 0.6 : 1,
+      }}
     >
       {icon && (
         <View

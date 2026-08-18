@@ -107,6 +107,16 @@ Patrón de estilo: **layout/espaciado/tipografía con clases NativeWind; colores
 el objeto de paleta del tema activo** (como el prototipo, que usa `C.text`, `C.bg`…).
 El tema (claro/oscuro) se guarda en `perfil_configuracion.tema` y se cambia en Ajustes.
 
+> **NUNCA pasar `style` como función en un elemento que además lleve `className`.**
+> NativeWind (`react-native-css-interop/dist/shared.js`) comprueba
+> `typeof target === "object"` al fusionar; una función no lo es, así que
+> **descarta el `style` entero** y deja solo los estilos del className. El fallo
+> es silencioso: `tsc` pasa, la app arranca, y el elemento simplemente se queda
+> sin color (botones sin fondo, chips sin relleno, filas sin separador). Para la
+> realimentación de pulsación usar `usePresionado()` de `src/components/`, que
+> mantiene `style` como objeto. Los `Pressable` SIN `className` sí pueden usar
+> la función (`SelectorMes`, los iconos de `AjustesSheet`).
+
 ## Patrones de componentes (iOS / Apple HIG — ver prototipo)
 
 - **LargeTitle** — título grande por pantalla, acción opcional a la derecha (ej. ⚙️ en Inicio).
