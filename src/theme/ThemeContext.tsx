@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { Appearance } from "react-native";
 import { LIGHT, DARK, Palette } from "./colors";
 import { getDb } from "../lib/db";
 
@@ -34,6 +35,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }
     })();
   }, []);
+
+  // Arrastra la UI NATIVA (Alert de confirmación al eliminar, teclado, hojas de
+  // acción) al tema que eligió el usuario en Ajustes. Sin esto se quedaría en
+  // claro sobre la app en oscuro, porque esos componentes los pinta iOS y no
+  // pasan por la paleta. Exige `userInterfaceStyle: "automatic"` en app.json:
+  // con "light" el sistema ignora la orden.
+  useEffect(() => {
+    Appearance.setColorScheme(oscuro ? "dark" : "light");
+  }, [oscuro]);
 
   return (
     <ThemeContext.Provider value={{ C: oscuro ? DARK : LIGHT, oscuro, setOscuro }}>

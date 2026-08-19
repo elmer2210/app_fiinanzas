@@ -132,6 +132,26 @@ Patrón de estilo: **layout/espaciado/tipografía con clases NativeWind; colores
 el objeto de paleta del tema activo** (como el prototipo, que usa `C.text`, `C.bg`…).
 El tema (claro/oscuro) se guarda en `perfil_configuracion.tema` y se cambia en Ajustes.
 
+> **`userInterfaceStyle` en `app.json` debe seguir en `"automatic"`.** Los `Alert`,
+> el teclado y las hojas de acción los pinta iOS, no la paleta: se quedarían en
+> claro con la app en oscuro. `ThemeContext` los arrastra al tema elegido con
+> `Appearance.setColorScheme()`, y el sistema **ignora esa llamada** si
+> `userInterfaceStyle` es `"light"`. Ojo: no es lo mismo que seguir al tema del
+> sistema — manda el interruptor de Ajustes.
+
+La **pantalla de arranque** (plugin `expo-splash-screen` en `app.json`) usa la
+alcancía de `assets/splash-icon.png` (+ `-dark`) sobre `bg` de la paleta. Esas
+imágenes van con transparencia y el icono de la app NO (`assets/icon.png` es RGB
+sin alfa: iOS rechaza un icono con canal alfa). Los tres se regeneran con
+`tools/generar-iconos.js`, que dibuja por distancias con signo y codifica el PNG
+a mano, sin dependencias:
+
+```
+node tools/generar-iconos.js assets/icon.png invertido
+node tools/generar-iconos.js assets/splash-icon.png transparente "#8FCBA3"
+node tools/generar-iconos.js assets/splash-icon-dark.png transparente "#A6DAB6"
+```
+
 > **NUNCA pasar `style` como función en un elemento que además lleve `className`.**
 > NativeWind (`react-native-css-interop/dist/shared.js`) comprueba
 > `typeof target === "object"` al fusionar; una función no lo es, así que

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "runtimeVersion": {
       "policy": "fingerprint"
     },
@@ -17,7 +17,8 @@
       "bundleIdentifier": "com.elmer2210.finanzas",
       "supportsTablet": true,
       "infoPlist": {
-        "NSFaceIDUsageDescription": "La app usa Face ID para proteger tu información financiera antes de mostrarla."
+        "NSFaceIDUsageDescription": "La app usa Face ID para proteger tu información financiera antes de mostrarla.",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "entitlements": {
         "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
@@ -37,7 +38,20 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F8F5FA",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#211D28"
+          }
+        }
+      ]
     ],
     "extra": {
       "eas": {
