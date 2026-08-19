@@ -41,9 +41,11 @@ export function BloqueoScreen({ autenticando, onDesbloquear }: Props) {
         // se queda en "codigo"
       }
     })();
-    // Intento automático al aparecer (al abrir o volver de segundo plano).
-    onDesbloquear();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // OJO: aquí NO se llama a onDesbloquear(). Esta pantalla se monta también
+    // cuando la app se va a segundo plano, así que pedir Face ID al montar
+    // abría el diálogo del sistema con el teléfono bloqueándose y encendía la
+    // pantalla sola. Quien decide cuándo pedirlo es useBloqueoApp, que espera
+    // a que la app vuelva a primer plano.
   }, []);
 
   const titulo =
