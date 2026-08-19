@@ -53,22 +53,47 @@ nunca en el código. La anon key es pública por diseño; la seguridad del respa
 - Al escribir en tablas locales SIEMPRE: poner `sin_respaldar = 1`, generar ids
   con `nuevoId()` (expo-crypto) y fechas con `ahoraISO()`.
 
-## Distribución: EAS Update sobre Expo Go (decisión de agosto 2026)
+## Distribución: EAS Build ad-hoc (decisión de agosto 2026)
 
-La app se abre en Expo Go **sin dev server** gracias a EAS Update, mientras llega
-la aprobación de la cuenta Apple Developer para pasar a EAS Build.
+Aprobada la cuenta Apple Developer, la app pasó de Expo Go a un **binario de EAS
+Build con distribución interna (ad-hoc)**, instalado en el iPhone de Elmer desde
+un enlace. Sin App Store, sin TestFlight, sin revisión de Apple.
 
-- `runtimeVersion` en `app.json` es **`{ "policy": "sdkVersion" }` y no se toca**
-  mientras se use Expo Go: resuelve a `exposdk:54.0.0`, el runtime nativo que
-  reporta Expo Go SDK 54. Las políticas `appVersion`, `nativeVersion` y
-  `fingerprint` generan runtimes que **Expo Go no puede cargar**.
-- Por lo mismo, **no ejecutar `eas update:configure`**: sobrescribe
-  `runtimeVersion` con una política de development build. Usar `eas init`
-  (solo escribe `extra.eas.projectId`) y poner `updates.url` a mano.
-- Publicar: `eas update --channel production --message "..."`.
-- Al migrar al binario de EAS Build, cambiar la política a `appVersion` o
-  `fingerprint`. Los updates de ambos mundos no se cruzan aunque compartan
-  canal, porque el `runtimeVersion` difiere.
+- `ios.bundleIdentifier` = `com.elmer2210.finanzas` (permanente en la cuenta Apple).
+- `runtimeVersion` en `app.json` es **`{ "policy": "fingerprint" }`**: EAS calcula
+  el hash del proyecto en cada build y cada update, así que un update que necesite
+  código nativo nuevo lo ignora el binario viejo en vez de romperlo en marcha.
+- El perfil ad-hoc de Apple **caduca al año**; para renovarlo basta reconstruir.
+- Compilar: `eas build --platform ios --profile preview` (perfil `preview` de
+  `eas.json`: `distribution: internal`, canal `production`). Requiere login
+  interactivo con el Apple ID la primera vez, para generar certificado y perfil.
+- Añadir un dispositivo antes del primer build: `eas device:create` (registra el
+  UDID; sin esto el ad-hoc no instala).
+- Publicar JS: `eas update --channel production --environment production --message "..."`.
+  **Solo llega al binario si el fingerprint coincide**; si tocaste dependencias
+  nativas o `app.json`, hay que reconstruir. El `--environment production` no es
+  opcional por costumbre: el bundle del update inlinea las `EXPO_PUBLIC_*`, así
+  que sin él se publicaría un JS con Supabase en `undefined`.
+- **Las credenciales de Supabase NO viajan en el build.** `.env` está en
+  `.gitignore` y EAS Build no sube archivos ignorados por git: sin más, el bundle
+  saldría con `EXPO_PUBLIC_SUPABASE_URL` en `undefined` y `createClient()`
+  reventaría al abrir. Viven como *environment variables* del entorno
+  `production` en EAS (`eas env:list --environment production`), y los perfiles
+  `preview` y `production` de `eas.json` las reciben vía `"environment": "production"`.
+  Al cambiar una credencial hay que actualizar **los dos** sitios: `.env` (local)
+  y `eas env:set` (nube).
+
+### Historia: EAS Update sobre Expo Go (superado)
+
+Mientras se esperaba la aprobación de Apple, la app se abría en Expo Go sin dev
+server con `runtimeVersion` = `{ "policy": "sdkVersion" }` (resolvía a
+`exposdk:54.0.0`, el runtime nativo de Expo Go SDK 54); las demás políticas
+generan runtimes que **Expo Go no puede cargar**. Los updates publicados bajo ese
+runtime siguen en el canal `production` pero **no se cruzan** con los del binario,
+porque el `runtimeVersion` difiere. Si alguna vez hay que volver a Expo Go, hay
+que revertir la política — y seguir sin ejecutar **`eas update:configure`**, que
+sobrescribe `runtimeVersion` con una política de development build (usar
+`eas init`, que solo escribe `extra.eas.projectId`, y poner `updates.url` a mano).
 
 ## Estructura
 

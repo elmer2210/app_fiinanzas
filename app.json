@@ -7,13 +7,14 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "runtimeVersion": {
-      "policy": "sdkVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/f999a666-35b7-4981-bea0-d345b57d4373",
       "fallbackToCacheTimeout": 0
     },
     "ios": {
+      "bundleIdentifier": "com.elmer2210.finanzas",
       "supportsTablet": true,
       "infoPlist": {
         "NSFaceIDUsageDescription": "La app usa Face ID para proteger tu información financiera antes de mostrarla."
