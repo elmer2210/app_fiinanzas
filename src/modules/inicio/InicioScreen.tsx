@@ -136,6 +136,24 @@ export function InicioScreen() {
   const comprometido = gastosTotal + ahorroTotal;
   const disponible = ingresosTotal - comprometido;
 
+  // Saldo de la cuenta (decisión de Elmer, 2026-08-19): ingresos − gastos −
+  // ahorros, ACUMULADO hasta el final del mes elegido, no solo ese mes.
+  //
+  // El ahorro SÍ se resta: Elmer lo transfiere de verdad a otra cuenta y no lo
+  // toca, así que sale del saldo disponible. Y se acumula porque un saldo
+  // arrastra lo que sobró de los meses anteriores; si solo mirara el mes, cada
+  // día 1 volvería a empezar de cero y no cuadraría nunca con el banco. Esa
+  // acumulación es justamente lo que lo diferencia del anillo, que mide el
+  // mismo cálculo pero acotado al período.
+  //
+  // Las claves "AAAA-MM" se comparan como texto sin peligro: el mes va con
+  // cero delante, así que el orden lexicográfico es el cronológico.
+  const hastaElMes = movimientos.filter((m) => claveMesDeISO(m.fecha) <= mes);
+  const enCuenta =
+    suma(hastaElMes.filter((m) => m.tipo === "ingreso")) -
+    suma(hastaElMes.filter((m) => m.tipo === "gasto")) -
+    suma(hastaElMes.filter((m) => m.tipo === "ahorro"));
+
   const gastoFijoTotal = suma(
     delMes.filter((m) => m.tipo === "gasto" && m.fijo === 1)
   );
@@ -217,6 +235,16 @@ export function InicioScreen() {
               : `${fmt(comprometido, perfil.moneda)} comprometido de ${fmt(ingresosTotal, perfil.moneda)} ingresados`}
           </Text>
         </View>
+
+        <Section title="En tu cuenta">
+          <Row
+            label={esMesActual(mes) ? "Saldo hoy" : "Saldo al cierre del mes"}
+            sub="Acumulado: ingresos menos gastos y ahorros"
+            value={fmt(enCuenta, perfil.moneda)}
+            valueColor={enCuenta >= 0 ? C.green : C.red}
+            last
+          />
+        </Section>
 
         <Section title="Presupuesto sugerido">
           <FilaPresupuesto
