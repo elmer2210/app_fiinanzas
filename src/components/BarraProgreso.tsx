@@ -13,7 +13,7 @@ interface Props {
   color: string;
 }
 
-/** Alto de la barra del prototipo. Explícito en píxeles a propósito: */
+/** Alto de la barra del prototipo, en píxeles (ver nota de abajo). */
 const ALTO = 6;
 
 /**

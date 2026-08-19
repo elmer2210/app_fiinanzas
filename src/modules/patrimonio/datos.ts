@@ -1,5 +1,4 @@
 import { ahoraISO, anotarLapida, getDb, nuevoId } from "../../lib/db";
-// (ahoraISO y nuevoId también se usan para el movimiento de ahorro del aporte)
 import { TipoActivo } from "../../lib/modelos";
 
 // Acceso a datos del módulo Patrimonio. Los CHECK del esquema exigen:
