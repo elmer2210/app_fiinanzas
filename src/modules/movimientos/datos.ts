@@ -1,5 +1,5 @@
 import { ahoraISO, getConfigLocal, getDb, nuevoId, setConfigLocal } from "../../lib/db";
-import { Activo, Categoria, Movimiento } from "../../lib/modelos";
+import { Activo, Categoria, Movimiento, TipoMovimiento } from "../../lib/modelos";
 import {
   PRESUPUESTO_EXTRA_DEFAULT,
   PRESUPUESTO_SUELDO_DEFAULT,
@@ -156,6 +156,56 @@ async function insertarMovimiento(
     ahora,
     ahora
   );
+}
+
+/**
+ * Edición de un movimiento ya guardado. Un ahorro tiene efecto lateral sobre el
+ * valor_actual de su activo destino, así que el cambio se aplica en dos pasos
+ * dentro de una transacción: se revierte el aporte anterior y se aplica el
+ * nuevo. Eso cubre también cambiar de activo destino o dejar de ser ahorro.
+ * La fecha NO se toca: corregir un dato mal cargado no debe moverlo de mes.
+ */
+export async function actualizarMovimiento(
+  anterior: Movimiento,
+  cambios: {
+    tipo: TipoMovimiento;
+    categoria: string;
+    descripcion: string | null;
+    monto: number;
+    fijo: number | null;
+    activoId: string | null;
+  }
+) {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    // max(0, ...) por el CHECK valor_actual >= 0, igual que al eliminar.
+    if (anterior.tipo === "ahorro" && anterior.activo_id) {
+      await db.runAsync(
+        "update activos set valor_actual = max(0, valor_actual - ?) where id = ?",
+        anterior.monto,
+        anterior.activo_id
+      );
+    }
+    if (cambios.tipo === "ahorro" && cambios.activoId) {
+      await db.runAsync(
+        "update activos set valor_actual = valor_actual + ? where id = ?",
+        cambios.monto,
+        cambios.activoId
+      );
+    }
+    await db.runAsync(
+      `update movimientos
+          set tipo = ?, categoria = ?, descripcion = ?, monto = ?, fijo = ?, activo_id = ?
+        where id = ?`,
+      cambios.tipo,
+      cambios.categoria,
+      cambios.descripcion,
+      cambios.monto,
+      cambios.fijo,
+      cambios.activoId,
+      anterior.id
+    );
+  });
 }
 
 /**

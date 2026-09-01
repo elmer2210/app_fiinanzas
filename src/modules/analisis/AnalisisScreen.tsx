@@ -101,6 +101,14 @@ export function AnalisisScreen() {
 
   const meses = useMemo(() => agruparPorMes(movimientos), [movimientos]);
 
+  // Techo del gráfico de barras. Va explícito porque el piso también lo va
+  // (ver el domain de abajo): si se fija uno solo, victory-native deduce el
+  // otro de los datos y vuelve el problema.
+  const maxFlujo = useMemo(
+    () => Math.max(0, ...meses.map((m) => Math.max(m.ingresos, m.gastos))),
+    [meses]
+  );
+
   const totalActivos = activos.reduce((s, a) => s + a.valor_actual, 0);
   const pasivosTotal = deudas.reduce((s, d) => s + d.cuota * d.meses_restantes, 0);
   const patrimonioNeto = totalActivos - pasivosTotal;
@@ -138,7 +146,16 @@ export function AnalisisScreen() {
                     data={meses}
                     xKey="indice"
                     yKeys={["ingresos", "gastos"]}
-                    domain={{ x: [-0.5, Math.max(0.5, meses.length - 0.5)] }}
+                    // El eje Y DEBE empezar en 0. victory-native dibuja cada
+                    // barra desde yScale(0) (useBarGroupPaths) y recorta el
+                    // lienzo a chartBounds: si el piso del eje lo pone el dato
+                    // más bajo en vez del cero, esa serie queda pegada al borde
+                    // inferior con altura ~0 y desaparece — se veían los
+                    // ingresos y no los gastos.
+                    domain={{
+                      x: [-0.5, Math.max(0.5, meses.length - 0.5)],
+                      y: [0, Math.max(1, maxFlujo)],
+                    }}
                     domainPadding={{ left: 24, right: 24, top: 16 }}
                     frame={{ lineWidth: 0 }}
                     xAxis={{

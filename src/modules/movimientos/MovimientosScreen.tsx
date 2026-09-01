@@ -1,9 +1,16 @@
 import { useCallback, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
-import { Plus, Trash2 } from "lucide-react-native";
+import { FileDown, Plus, Trash2 } from "lucide-react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { usePresionado } from "../../components/usePresionado";
 import { useAuth } from "../auth/AuthContext";
@@ -12,8 +19,10 @@ import { Section } from "../../components/Section";
 import { Row } from "../../components/Row";
 import { TarjetaTotal } from "../../components/TarjetaTotal";
 import { SelectorMes } from "../../components/SelectorMes";
-import { claveMesDeISO, mesActual } from "../../lib/periodo";
+import { claveMesDeISO, etiquetaMes, mesActual } from "../../lib/periodo";
 import { fmt } from "../../lib/formato";
+import { exportarReporteMensual } from "../../lib/reporte";
+import { listarDeudas } from "../deudas/datos";
 import { iconoMovimiento } from "../../theme/iconos";
 import { Activo, Categoria, Movimiento } from "../../lib/modelos";
 import {
@@ -70,7 +79,10 @@ export function MovimientosScreen() {
     presupuestoExtra: PRESUPUESTO_EXTRA_DEFAULT,
   });
   const [formVisible, setFormVisible] = useState(false);
+  // null = alta; con movimiento = edición de uno ya guardado.
+  const [movEnEdicion, setMovEnEdicion] = useState<Movimiento | null>(null);
   const [mes, setMes] = useState(mesActual());
+  const [exportando, setExportando] = useState(false);
   // Solo una fila abierta a la vez, como en iOS.
   const metodosPorFila = useRef<Record<string, MetodosSwipe>>({});
   const filaAbierta = useRef<string | null>(null);
@@ -79,6 +91,26 @@ export function MovimientosScreen() {
     const anterior = filaAbierta.current;
     if (anterior && anterior !== id) metodosPorFila.current[anterior]?.close();
     filaAbierta.current = id;
+  }
+
+  function abrirNuevo() {
+    setMovEnEdicion(null);
+    setFormVisible(true);
+  }
+
+  /**
+   * Tocar una fila la abre para editar. Si hay otra fila deslizada, el toque
+   * solo la cierra — es lo que hace iOS y evita editar por accidente.
+   */
+  function tocarFila(m: Movimiento) {
+    const abierta = filaAbierta.current;
+    if (abierta) {
+      metodosPorFila.current[abierta]?.close();
+      filaAbierta.current = null;
+      return;
+    }
+    setMovEnEdicion(m);
+    setFormVisible(true);
   }
 
   const cargar = useCallback(async () => {
@@ -133,13 +165,49 @@ export function MovimientosScreen() {
     );
   }
 
+  /**
+   * Reporte del mes en PDF: lo arma expo-print y lo entrega a la hoja de
+   * compartir de iOS (Guardar en Archivos, Mail, AirDrop…). Las deudas se
+   * consultan aquí y no en cargar() para no pagarlas en cada foco de la
+   * pestaña: solo hacen falta al exportar.
+   */
+  async function exportar() {
+    if (!usuario || exportando) return;
+    setExportando(true);
+    try {
+      const deudas = await listarDeudas(usuario.id);
+      const compartido = await exportarReporteMensual({
+        mes,
+        movimientos,
+        activos,
+        deudas,
+        moneda: perfil.moneda,
+        presupuestoSueldo: perfil.presupuestoSueldo,
+        presupuestoExtra: perfil.presupuestoExtra,
+      });
+      if (!compartido) {
+        Alert.alert(
+          "No se pudo compartir",
+          "Este teléfono no ofrece la hoja de compartir. El reporte se generó, pero no hay a dónde enviarlo."
+        );
+      }
+    } catch {
+      Alert.alert(
+        "No se pudo exportar",
+        "No se pudo generar el PDF del reporte. Inténtalo de nuevo."
+      );
+    } finally {
+      setExportando(false);
+    }
+  }
+
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: C.bg }} edges={["top"]}>
       <ScrollView className="flex-1" contentContainerClassName="px-4 pb-24">
         <LargeTitle
           title="Movimientos"
           trailing={
-            <Pressable onPress={() => setFormVisible(true)} hitSlop={8}>
+            <Pressable onPress={abrirNuevo} hitSlop={8}>
               <Plus size={22} color={C.blue} />
             </Pressable>
           }
@@ -209,6 +277,9 @@ export function MovimientosScreen() {
                     );
                   }}
                   onSwipeableWillOpen={() => cerrarOtras(m.id)}
+                  onSwipeableWillClose={() => {
+                    if (filaAbierta.current === m.id) filaAbierta.current = null;
+                  }}
                   childrenContainerStyle={{ backgroundColor: C.card }}
                   rightThreshold={40}
                   overshootRight={false}
@@ -221,6 +292,7 @@ export function MovimientosScreen() {
                     value={`${signo}${fmt(m.monto, perfil.moneda)}`}
                     valueColor={colorValor}
                     last={i === delMes.length - 1}
+                    onPress={() => tocarFila(m)}
                   />
                 </Swipeable>
               );
@@ -229,9 +301,28 @@ export function MovimientosScreen() {
         )}
 
         {delMes.length > 0 && (
-          <Text className="text-xs px-1 mb-4" style={{ color: C.textSecondary }}>
-            Desliza un movimiento hacia la izquierda para eliminarlo.
-          </Text>
+          <>
+            <Text className="text-xs px-1 mb-4" style={{ color: C.textSecondary }}>
+              Toca un movimiento para editarlo, o deslízalo hacia la izquierda
+              para eliminarlo.
+            </Text>
+
+            <Section title="Exportar">
+              <Row
+                icon={<FileDown size={15} color="#FFFFFF" />}
+                iconBg={C.blue}
+                label={exportando ? "Generando PDF…" : "Reporte del mes en PDF"}
+                sub={etiquetaMes(mes)}
+                trailing={
+                  exportando ? (
+                    <ActivityIndicator size="small" color={C.textSecondary} />
+                  ) : undefined
+                }
+                onPress={exportar}
+                last
+              />
+            </Section>
+          </>
         )}
       </ScrollView>
 
@@ -244,6 +335,7 @@ export function MovimientosScreen() {
           perfil={perfil}
           categorias={categorias}
           activos={activos}
+          movimiento={movEnEdicion}
         />
       )}
     </SafeAreaView>

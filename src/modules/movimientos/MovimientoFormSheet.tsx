@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
 import { Sheet } from "../../components/Sheet";
 import { SegmentedControl } from "../../components/SegmentedControl";
@@ -14,8 +14,10 @@ import {
   PresupuestoExtra,
   PresupuestoSueldo,
 } from "../../lib/presupuesto";
-import { Activo, Categoria, TipoMovimiento } from "../../lib/modelos";
+import { Activo, Categoria, Movimiento, TipoMovimiento } from "../../lib/modelos";
 import {
+  actualizarMovimiento,
+  eliminarMovimiento,
   guardarAhorro,
   guardarGasto,
   guardarIngreso,
@@ -31,6 +33,8 @@ interface Props {
   perfil: PerfilPresupuesto;
   categorias: Categoria[];
   activos: Activo[];
+  /** null = crear; con movimiento = editar uno ya guardado. */
+  movimiento: Movimiento | null;
 }
 
 /**
@@ -46,6 +50,7 @@ export function MovimientoFormSheet({
   perfil,
   categorias,
   activos,
+  movimiento,
 }: Props) {
   const { C } = useTheme();
 
@@ -64,16 +69,27 @@ export function MovimientoFormSheet({
   const [fijo, setFijo] = useState(true);
   const [guardando, setGuardando] = useState(false);
 
-  // Al abrir la hoja, formulario limpio con los defaults del prototipo.
+  // Al abrir: formulario limpio con los defaults del prototipo (crear) o
+  // precargado con el movimiento (editar), como en Deudas y Patrimonio.
   useEffect(() => {
     if (!visible) return;
+    setGuardando(false);
+    if (movimiento) {
+      setTipo(movimiento.tipo);
+      setCategoria(movimiento.tipo === "ahorro" ? "" : movimiento.categoria);
+      // Un ahorro histórico puede traer activo_id nulo (su fondo fue borrado).
+      setActivoId(movimiento.activo_id ?? activosParaAhorro[0]?.id ?? null);
+      setMonto(String(movimiento.monto));
+      setDescripcion(movimiento.descripcion ?? "");
+      setFijo(movimiento.fijo !== 0);
+      return;
+    }
     setTipo("gasto");
     setCategoria(categoriasGasto[0]?.nombre ?? "");
     setActivoId(activosParaAhorro[0]?.id ?? null);
     setMonto("");
     setDescripcion("");
     setFijo(true);
-    setGuardando(false);
     // Solo debe reiniciarse al abrir, no si cambian las listas mientras está abierta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -109,7 +125,19 @@ export function MovimientoFormSheet({
     setGuardando(true);
     const nota = descripcion.trim() || null;
     try {
-      if (tipo === "ahorro" && activo) {
+      if (movimiento) {
+        await actualizarMovimiento(movimiento, {
+          tipo,
+          // En un ahorro la categoría es el nombre del activo destino.
+          categoria: tipo === "ahorro" && activo ? activo.nombre : categoria,
+          descripcion: nota,
+          monto: montoNum,
+          // Los CHECK del esquema exigen fijo solo en gastos y activo_id solo
+          // en ahorros: al cambiar de tipo hay que limpiar el campo que sobra.
+          fijo: tipo === "gasto" ? (fijo ? 1 : 0) : null,
+          activoId: tipo === "ahorro" && activo ? activo.id : null,
+        });
+      } else if (tipo === "ahorro" && activo) {
         await guardarAhorro(userId, activo, montoNum, nota);
       } else if (tipo === "gasto") {
         await guardarGasto(userId, categoria, montoNum, fijo, nota);
@@ -126,6 +154,33 @@ export function MovimientoFormSheet({
     }
   }
 
+  function confirmarEliminar() {
+    if (!movimiento) return;
+    const extra =
+      movimiento.tipo === "ahorro"
+        ? " El aporte se descontará del fondo o inversión destino."
+        : "";
+    Alert.alert(
+      "Eliminar movimiento",
+      `¿Eliminar "${movimiento.descripcion || movimiento.categoria}" por ${fmt(
+        movimiento.monto,
+        perfil.moneda
+      )}?${extra}`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: async () => {
+            await eliminarMovimiento(movimiento);
+            onClose();
+            onGuardado();
+          },
+        },
+      ]
+    );
+  }
+
   const listaCategorias = tipo === "gasto" ? categoriasGasto : categoriasIngreso;
   // Guardar se atenúa mientras falte el monto o el destino del movimiento.
   const valido = montoNum > 0 && (tipo === "ahorro" ? !!activoId : !!categoria);
@@ -133,7 +188,7 @@ export function MovimientoFormSheet({
   return (
     <Sheet
       visible={visible}
-      title="Nuevo movimiento"
+      title={movimiento ? "Editar movimiento" : "Nuevo movimiento"}
       onClose={onClose}
       onDone={() => void guardar()}
       doneLabel="Guardar"
@@ -163,6 +218,7 @@ export function MovimientoFormSheet({
           placeholderTextColor={C.textSecondary}
           keyboardType="decimal-pad"
           autoFocus
+          selectTextOnFocus={!!movimiento}
           className="w-40 text-4xl font-bold text-center"
           style={{ color: C.text }}
         />
@@ -254,6 +310,20 @@ export function MovimientoFormSheet({
           </Text>
           <IOSSwitch on={fijo} onToggle={() => setFijo(!fijo)} color={C.green} />
         </View>
+      )}
+
+      {/* Eliminar solo al editar, con confirmación: mismo patrón que Deudas
+          y Patrimonio. En la lista sigue estando el deslizar hacia la izquierda. */}
+      {movimiento && (
+        <Pressable
+          onPress={confirmarEliminar}
+          className="w-full mt-4 rounded-xl py-3 items-center"
+          style={{ backgroundColor: C.card }}
+        >
+          <Text className="text-sm font-semibold" style={{ color: C.red }}>
+            Eliminar
+          </Text>
+        </Pressable>
       )}
     </Sheet>
   );

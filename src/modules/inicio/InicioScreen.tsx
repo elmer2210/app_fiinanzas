@@ -338,6 +338,8 @@ export function InicioScreen() {
           perfil={perfil}
           categorias={categorias}
           activos={activos}
+          // Desde Inicio siempre se da de alta; editar es cosa de Movimientos.
+          movimiento={null}
         />
       )}
     </SafeAreaView>
